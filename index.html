@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>HTML Viewer — 代码预览</title>
 <style>
   :root{
@@ -14,6 +14,11 @@
   }
   *,*::before,*::after{box-sizing:border-box}
   html,body{height:100%}
+  html{
+    -webkit-text-size-adjust:100%;
+    text-size-adjust:100%;
+    touch-action:manipulation;
+  }
   body{
     margin:0;
     background:var(--bg);
@@ -22,14 +27,31 @@
                 "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
     -webkit-font-smoothing:antialiased;
     -moz-osx-font-smoothing:grayscale;
+    overflow:hidden;
+    touch-action:manipulation;
+    -webkit-tap-highlight-color:transparent;
+  }
+  *{-webkit-tap-highlight-color:transparent}
+
+  /* 固定外壳，避免地址栏/误触导致伸缩 */
+  .app{
+    position:fixed;inset:0;
+    display:flex;flex-direction:column;
   }
 
-  .app{display:flex;flex-direction:column;height:100vh;height:100dvh}
+  /* 固定 UI：除编辑区外禁止选中，减少误触 */
+  header, .pane-head, .brand, .pane-label, .gutter,
+  .btn, .back-btn, .swipe-edge{
+    user-select:none;
+    -webkit-user-select:none;
+    -moz-user-select:none;
+  }
 
   /* ---------- 顶栏 ---------- */
   header{
     flex:none;display:flex;align-items:center;justify-content:space-between;
-    gap:16px;height:64px;padding:0 24px;border-bottom:1px solid var(--line);
+    gap:12px;height:64px;padding:0 24px;border-bottom:1px solid var(--line);
+    background:var(--bg);
   }
   .brand{display:flex;align-items:baseline;gap:10px;white-space:nowrap}
   .brand b{font-size:14px;font-weight:600;letter-spacing:.16em}
@@ -41,6 +63,7 @@
     padding:8px 16px;border:1px solid var(--line);border-radius:999px;
     background:transparent;color:var(--fg);cursor:pointer;white-space:nowrap;
     transition:background .18s ease,color .18s ease,border-color .18s ease;
+    touch-action:manipulation;
   }
   .btn:hover{background:var(--fg);border-color:var(--fg);color:#fff}
   .btn.solid{background:var(--fg);border-color:var(--fg);color:#fff}
@@ -57,10 +80,12 @@
   .pane-head{
     flex:none;display:flex;align-items:center;justify-content:space-between;
     height:44px;padding:0 20px;border-bottom:1px solid var(--line);
+    background:var(--bg);
   }
   .pane-label{
     font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);
   }
+  .pane-tools{display:flex;align-items:center;gap:6px}
 
   /* ---------- 编辑器 ---------- */
   .editor{flex:1;display:flex;min-height:0;overflow:hidden}
@@ -68,7 +93,7 @@
   .gutter{
     flex:none;width:54px;overflow:hidden;padding:18px 12px 18px 0;
     text-align:right;font-family:var(--mono);font-size:13px;line-height:22px;
-    color:#d2d2d2;user-select:none;
+    color:#d2d2d2;
   }
   .gutter-inner{white-space:pre;will-change:transform}
 
@@ -77,23 +102,73 @@
     padding:18px 24px 18px 6px;background:transparent;color:var(--fg);
     font-family:var(--mono);font-size:13px;line-height:22px;
     tab-size:2;overflow:auto;white-space:pre;
+    touch-action:pan-y;
   }
   #code::selection{background:#0a0a0a;color:#fff}
 
   /* ---------- 预览 ---------- */
   #frame{flex:1;width:100%;border:0;display:block;background:#fff}
 
+  /* ---------- 全屏预览层 ---------- */
+  .fullscreen{
+    position:fixed;inset:0;z-index:100;
+    display:flex;background:#fff;
+    opacity:0;visibility:hidden;
+    transform:translateX(0);
+    transition:opacity .22s ease, visibility .22s ease;
+    will-change:transform,opacity;
+    touch-action:pan-y;
+  }
+  .fullscreen.open{opacity:1;visibility:visible}
+  .fullscreen.dragging{transition:none}
+
+  .fullscreen iframe{
+    flex:1;width:100%;height:100%;border:0;background:#fff;display:block;
+  }
+
+  /* 返回键 */
+  .back-btn{
+    position:absolute;top:18px;left:18px;z-index:4;
+    display:inline-flex;align-items:center;gap:8px;
+    padding:9px 16px 9px 13px;
+    font-family:inherit;font-size:11px;font-weight:500;letter-spacing:.1em;
+    background:rgba(255,255,255,.9);
+    -webkit-backdrop-filter:blur(10px);
+    backdrop-filter:blur(10px);
+    border:1px solid var(--line);
+    border-radius:999px;color:var(--fg);cursor:pointer;
+    box-shadow:0 2px 14px rgba(0,0,0,.07);
+    transition:background .18s ease,color .18s ease,border-color .18s ease;
+    touch-action:manipulation;
+  }
+  .back-btn:hover{background:var(--fg);border-color:var(--fg);color:#fff}
+  .back-btn:active{transform:translateY(1px)}
+  .back-btn svg{width:14px;height:14px;flex:none}
+
+  /* 左边缘滑动捕获条 */
+  .swipe-edge{
+    position:absolute;left:0;top:0;bottom:0;width:26px;z-index:3;
+    touch-action:none;cursor:grab;
+  }
+  .swipe-edge:active{cursor:grabbing}
+
+  /* 全屏时隐藏主界面滚动 */
+  body.locked{overflow:hidden}
+
   /* ---------- 响应式 ---------- */
   @media (max-width:860px){
-    header{height:56px;padding:0 16px}
+    header{height:56px;padding:0 16px;gap:8px}
     .brand span{display:none}
     .btn{padding:7px 12px;font-size:10px}
+    .actions{gap:6px}
     main{flex-direction:column}
     .pane.preview{border-left:0;border-top:1px solid var(--line)}
-    .gutter{width:44px;padding-right:8px}
-    #code{padding-right:16px}
+    .gutter{width:44px;padding-right:8px;font-size:16px;line-height:24px}
+    /* 16px 可避免 iOS 聚焦输入框时自动放大页面 */
+    #code{font-size:16px;line-height:24px;padding-right:16px}
+    .back-btn{top:14px;left:14px;padding:8px 14px 8px 11px}
   }
-  @media (max-width:420px){
+  @media (max-width:480px){
     .hide-xs{display:none}
   }
 </style>
@@ -105,8 +180,8 @@
     <div class="brand"><b>HTML</b><span>VIEWER</span></div>
     <div class="actions">
       <button class="btn hide-xs" id="sampleBtn">示例</button>
-      <button class="btn hide-xs" id="clearBtn">清空</button>
-      <button class="btn" id="copyBtn">复制</button>
+      <button class="btn" id="clearBtn">清空</button>
+      <button class="btn hide-xs" id="copyBtn">复制</button>
       <button class="btn solid" id="downloadBtn">下载</button>
     </div>
   </header>
@@ -126,11 +201,27 @@
     <section class="pane preview">
       <div class="pane-head">
         <span class="pane-label">Preview</span>
-        <button class="btn tiny" id="refreshBtn">刷新</button>
+        <div class="pane-tools">
+          <button class="btn tiny" id="fullscreenBtn">全屏</button>
+          <button class="btn tiny" id="refreshBtn">刷新</button>
+        </div>
       </div>
       <iframe id="frame" title="预览"></iframe>
     </section>
   </main>
+</div>
+
+<!-- 全屏预览层 -->
+<div class="fullscreen" id="fullscreen" aria-hidden="true">
+  <div class="swipe-edge" id="swipeEdge"></div>
+  <button class="back-btn" id="backBtn" aria-label="返回编辑">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M15 18l-6-6 6-6"/>
+    </svg>
+    返回
+  </button>
+  <iframe id="fullFrame" title="全屏预览"></iframe>
 </div>
 
 <script>
@@ -142,7 +233,55 @@
   var frame       = document.getElementById('frame');
   var lineCount   = document.getElementById('lineCount');
 
+  var fullscreenEl = document.getElementById('fullscreen');
+  var fullFrame    = document.getElementById('fullFrame');
+  var backBtn      = document.getElementById('backBtn');
+  var swipeEdge    = document.getElementById('swipeEdge');
+
   var STORAGE_KEY = 'html-viewer-code';
+
+  /* ================= 固定 UI：阻止各种误触缩放 ================= */
+
+  // 阻止 iOS 双指手势缩放
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (ev) {
+    document.addEventListener(ev, function (e) { e.preventDefault(); }, { passive: false });
+  });
+
+  // 阻止双指触摸滚动/缩放
+  document.addEventListener('touchmove', function (e) {
+    if (e.touches && e.touches.length > 1) e.preventDefault();
+  }, { passive: false });
+
+  // 阻止双击缩放（保留编辑区内的双击选择单词）
+  var lastTouchEnd = 0;
+  document.addEventListener('touchend', function (e) {
+    var t = e.target;
+    if (t && t.closest && t.closest('#code')) { lastTouchEnd = 0; return; }
+    var now = Date.now();
+    if (now - lastTouchEnd <= 300) e.preventDefault();
+    lastTouchEnd = now;
+  }, { passive: false });
+
+  // 阻止桌面端 Ctrl/⌘ + 滚轮缩放
+  window.addEventListener('wheel', function (e) {
+    if (e.ctrlKey || e.metaKey) e.preventDefault();
+  }, { passive: false });
+
+  // 阻止 Ctrl/⌘ + “+ - 0” 缩放
+  document.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && ['+', '=', '-', '0'].indexOf(e.key) > -1) {
+      e.preventDefault();
+    }
+  });
+
+  // 阻止移动端长按弹出菜单（编辑区除外）
+  document.addEventListener('contextmenu', function (e) {
+    var t = e.target;
+    if (t && t.closest && t.closest('#code')) return;
+    e.preventDefault();
+  });
+
+  /* ================= 示例代码 ================= */
 
   var SAMPLE = [
 '<!DOCTYPE html>',
@@ -186,7 +325,8 @@
 '</html>'
   ].join('\n');
 
-  /* ---------- 本地存储 ---------- */
+  /* ================= 本地存储 ================= */
+
   function readStore() {
     try { return localStorage.getItem(STORAGE_KEY); } catch (e) { return null; }
   }
@@ -194,7 +334,8 @@
     try { localStorage.setItem(STORAGE_KEY, v); } catch (e) {}
   }
 
-  /* ---------- 行号 ---------- */
+  /* ================= 行号 ================= */
+
   function syncScroll() {
     gutterInner.style.transform = 'translateY(' + (-codeEl.scrollTop) + 'px)';
   }
@@ -215,17 +356,155 @@
     syncScroll();
   }
 
-  /* ---------- 预览 ---------- */
-  var previewTimer = null;
-  function renderPreview() {
-    frame.srcdoc = codeEl.value;
+  /* ================= 预览（并锁定预览内的缩放） ================= */
+
+  var VIEWPORT_META = '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no">';
+
+  function injectViewport(html) {
+    // 已有 viewport：强制改为锁定缩放
+    if (/<meta[^>]+name=["']viewport["'][^>]*>/i.test(html)) {
+      return html.replace(/<meta[^>]+name=["']viewport["'][^>]*>/i, VIEWPORT_META);
+    }
+    // 有 head：插入到 head 之后
+    if (/<head[^>]*>/i.test(html)) {
+      return html.replace(/<head[^>]*>/i, function (m) {
+        return m + '\n' + VIEWPORT_META;
+      });
+    }
+    // 兜底：放到最前面
+    return VIEWPORT_META + html;
   }
+
+  var previewTimer = null;
+
+  function renderPreview() {
+    frame.srcdoc = injectViewport(codeEl.value);
+  }
+
   function schedulePreview() {
     clearTimeout(previewTimer);
     previewTimer = setTimeout(renderPreview, 300);
   }
 
-  /* ---------- 事件绑定 ---------- */
+  /* ================= 判断代码是否完整 ================= */
+
+  function isCompleteHTML(s) {
+    return /<\/html\s*>/i.test(s) ||
+           (/<body[\s>]/i.test(s) && /<\/body\s*>/i.test(s));
+  }
+
+  /* ================= 全屏预览 ================= */
+
+  var fsOpen = false;
+
+  function enterFullscreen() {
+    if (fsOpen) return;
+    fsOpen = true;
+    fullFrame.srcdoc = injectViewport(codeEl.value);
+    fullscreenEl.classList.add('open');
+    fullscreenEl.setAttribute('aria-hidden', 'false');
+    fullscreenEl.style.transform = '';
+    document.body.classList.add('locked');
+  }
+
+  function exitFullscreen() {
+    if (!fsOpen) return;
+    fsOpen = false;
+    fullscreenEl.classList.remove('open');
+    fullscreenEl.setAttribute('aria-hidden', 'true');
+    fullscreenEl.style.transform = '';
+    document.body.classList.remove('locked');
+    setTimeout(function () {
+      if (!fsOpen) fullFrame.srcdoc = '';
+    }, 260);
+  }
+
+  backBtn.addEventListener('click', exitFullscreen);
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && fsOpen) {
+      e.preventDefault();
+      exitFullscreen();
+    }
+  });
+
+  /* ================= 左边缘滑动返回 ================= */
+
+  var drag = {
+    active: false,
+    startX: 0,
+    startY: 0,
+    dx: 0,
+    pointerId: null,
+    decided: false
+  };
+  var THRESHOLD = 78;
+
+  function onPointerDown(e) {
+    if (!fsOpen) return;
+    drag.active = true;
+    drag.startX = e.clientX;
+    drag.startY = e.clientY;
+    drag.dx = 0;
+    drag.decided = false;
+    drag.pointerId = e.pointerId;
+    fullscreenEl.classList.add('dragging');
+    try { swipeEdge.setPointerCapture(e.pointerId); } catch (err) {}
+  }
+
+  function onPointerMove(e) {
+    if (!drag.active || e.pointerId !== drag.pointerId) return;
+    var dx = e.clientX - drag.startX;
+    var dy = e.clientY - drag.startY;
+
+    if (!drag.decided) {
+      if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 10) {
+        cancelDrag();
+        return;
+      }
+      if (Math.abs(dx) > 6) drag.decided = true;
+    }
+
+    drag.dx = Math.max(0, dx);
+    fullscreenEl.style.transform = 'translateX(' + drag.dx + 'px)';
+  }
+
+  function cancelDrag() {
+    drag.active = false;
+    fullscreenEl.classList.remove('dragging');
+    fullscreenEl.style.transform = 'translateX(0)';
+    drag.pointerId = null;
+  }
+
+  function onPointerUp(e) {
+    if (!drag.active || e.pointerId !== drag.pointerId) return;
+    var moved = drag.dx;
+    drag.active = false;
+    drag.pointerId = null;
+    fullscreenEl.classList.remove('dragging');
+
+    if (moved > THRESHOLD) {
+      fullscreenEl.style.transition = 'transform .22s ease';
+      fullscreenEl.style.transform = 'translateX(100%)';
+      setTimeout(function () {
+        fullscreenEl.style.transition = '';
+        exitFullscreen();
+      }, 200);
+    } else {
+      fullscreenEl.style.transform = 'translateX(0)';
+    }
+  }
+
+  swipeEdge.addEventListener('pointerdown', onPointerDown);
+  swipeEdge.addEventListener('pointermove', onPointerMove);
+  swipeEdge.addEventListener('pointerup', onPointerUp);
+  swipeEdge.addEventListener('pointercancel', cancelDrag);
+  swipeEdge.addEventListener('touchmove', function (e) {
+    if (drag.active) e.preventDefault();
+  }, { passive: false });
+
+  /* ================= 编辑区事件 ================= */
+
   codeEl.addEventListener('input', function () {
     updateGutter();
     schedulePreview();
@@ -234,7 +513,6 @@
 
   codeEl.addEventListener('scroll', syncScroll);
 
-  // Tab 缩进
   codeEl.addEventListener('keydown', function (e) {
     if (e.key === 'Tab') {
       e.preventDefault();
@@ -249,7 +527,8 @@
     }
   });
 
-  /* ---------- 按钮 ---------- */
+  /* ================= 按钮 ================= */
+
   function flash(btn, msg) {
     if (!btn.dataset.original) btn.dataset.original = btn.textContent;
     btn.textContent = msg;
@@ -259,11 +538,12 @@
     }, 1200);
   }
 
-  var sampleBtn   = document.getElementById('sampleBtn');
-  var clearBtn    = document.getElementById('clearBtn');
-  var copyBtn     = document.getElementById('copyBtn');
-  var downloadBtn = document.getElementById('downloadBtn');
-  var refreshBtn  = document.getElementById('refreshBtn');
+  var sampleBtn     = document.getElementById('sampleBtn');
+  var clearBtn      = document.getElementById('clearBtn');
+  var copyBtn       = document.getElementById('copyBtn');
+  var downloadBtn   = document.getElementById('downloadBtn');
+  var refreshBtn    = document.getElementById('refreshBtn');
+  var fullscreenBtn = document.getElementById('fullscreenBtn');
 
   sampleBtn.addEventListener('click', function () {
     codeEl.value = SAMPLE;
@@ -272,12 +552,14 @@
     writeStore(codeEl.value);
   });
 
+  // 一键清空
   clearBtn.addEventListener('click', function () {
     codeEl.value = '';
     updateGutter();
     renderPreview();
     writeStore('');
     codeEl.focus();
+    flash(clearBtn, '已清空');
   });
 
   copyBtn.addEventListener('click', function () {
@@ -323,7 +605,18 @@
     flash(downloadBtn, '已下载');
   });
 
-  refreshBtn.addEventListener('click', renderPreview);
+  // 刷新：代码完整则自动进入全屏预览，否则普通刷新
+  refreshBtn.addEventListener('click', function () {
+    if (isCompleteHTML(codeEl.value)) {
+      enterFullscreen();
+      flash(refreshBtn, '全屏预览');
+    } else {
+      renderPreview();
+      flash(refreshBtn, '已刷新');
+    }
+  });
+
+  fullscreenBtn.addEventListener('click', enterFullscreen);
 
   // ⌘/Ctrl + S 下载
   document.addEventListener('keydown', function (e) {
@@ -333,7 +626,8 @@
     }
   });
 
-  /* ---------- 初始化 ---------- */
+  /* ================= 初始化 ================= */
+
   var saved = readStore();
   codeEl.value = (saved !== null && saved !== '') ? saved : SAMPLE;
   updateGutter();
